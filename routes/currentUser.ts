@@ -22,23 +22,21 @@ export function retrieveLoggedInUser () {
         const fieldsParam = req.query?.fields as string | undefined
         const requestedFields = fieldsParam ? fieldsParam.split(',').map(f => f.trim()) : []
 
-        let baseUser: any = {}
+        // Only these non-sensitive fields may ever be returned to the client
+        const safeUser = {
+          id: user?.data?.id,
+          email: user?.data?.email,
+          lastLoginIp: user?.data?.lastLoginIp,
+          profileImage: user?.data?.profileImage
+        }
+
+        let baseUser: Partial<typeof safeUser> = safeUser
 
         if (requestedFields.length > 0) {
-          // When fields are specified, return only those fields
-          for (const field of requestedFields) {
-            if (user?.data[field as keyof typeof user.data] !== undefined) {
-              baseUser[field] = user?.data[field as keyof typeof user.data]
-            }
-          }
-        } else {
-          // If no fields parameter, return standard fields (not password field)
-          baseUser = {
-            id: user?.data?.id,
-            email: user?.data?.email,
-            lastLoginIp: user?.data?.lastLoginIp,
-            profileImage: user?.data?.profileImage
-          }
+          // When fields are specified, return only those that are on the allow-list
+          baseUser = Object.fromEntries(
+            Object.entries(safeUser).filter(([key]) => requestedFields.includes(key))
+          )
         }
 
         response = { user: baseUser }
